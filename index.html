@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>America's EV Adoption Shift</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <style>
+    :root {
+      --ink: #17202a;
+      --muted: #667085;
+      --paper: #fbfbf8;
+      --panel: #ffffff;
+      --line: #d8dee9;
+      --blue: #2563eb;
+      --green: #0f8b6f;
+      --gold: #c97916;
+      --red: #cf3f35;
+      --shadow: 0 18px 45px rgba(31, 41, 55, 0.10);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    main {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    header {
+      padding: 28px clamp(18px, 4vw, 54px) 18px;
+      border-bottom: 1px solid #ece7dc;
+      background: #fffdf7;
+    }
+
+    .kicker {
+      margin: 0 0 8px;
+      color: var(--green);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      max-width: 980px;
+      margin: 0;
+      font-size: clamp(2rem, 4.2vw, 4.7rem);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+
+    .subhead {
+      max-width: 850px;
+      margin: 14px 0 0;
+      color: #3f4755;
+      font-size: clamp(1rem, 1.4vw, 1.28rem);
+      line-height: 1.5;
+    }
+
+    .stage {
+      display: grid;
+      grid-template-columns: minmax(260px, 390px) minmax(0, 1fr);
+      gap: clamp(18px, 3vw, 42px);
+      padding: clamp(18px, 3.2vw, 46px) clamp(18px, 4vw, 54px);
+      align-items: stretch;
+    }
+
+    .story-panel {
+      min-height: 620px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .scene-label {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.55rem, 2vw, 2.3rem);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .scene-copy {
+      margin: 16px 0 0;
+      color: #3f4755;
+      font-size: 1.02rem;
+      line-height: 1.62;
+    }
+
+    .controls {
+      display: grid;
+      gap: 18px;
+    }
+
+    .metric-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      background: #f4f7fb;
+      border-radius: 8px;
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: 7px;
+      min-height: 42px;
+      padding: 10px 14px;
+      color: var(--ink);
+      background: #ffffff;
+      font: inherit;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: #aeb8c9;
+    }
+
+    button.active {
+      color: #ffffff;
+      background: var(--blue);
+      border-color: var(--blue);
+    }
+
+    .nav-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .nav-row button {
+      background: var(--ink);
+      color: #ffffff;
+    }
+
+    .nav-row button.secondary {
+      background: #ffffff;
+      color: var(--ink);
+      border-color: var(--line);
+    }
+
+    .dots {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .dot {
+      width: 40px;
+      min-height: 12px;
+      height: 12px;
+      padding: 0;
+      border-radius: 999px;
+      background: #cfd7e6;
+    }
+
+    .dot.active {
+      background: var(--green);
+    }
+
+    .chart-wrap {
+      position: relative;
+      min-height: 620px;
+      padding: clamp(10px, 1.4vw, 18px);
+      background: var(--panel);
+      border: 1px solid #e4e8ef;
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    #chart {
+      width: 100%;
+      height: 100%;
+      min-height: 584px;
+      display: block;
+    }
+
+    .axis text {
+      fill: #556070;
+      font-size: 12px;
+    }
+
+    .axis path,
+    .axis line {
+      stroke: #d7dde8;
+    }
+
+    .grid line {
+      stroke: #edf0f5;
+    }
+
+    .grid path {
+      display: none;
+    }
+
+    .line-series {
+      fill: none;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .area {
+      opacity: 0.12;
+    }
+
+    .point {
+      stroke: #ffffff;
+      stroke-width: 2;
+      cursor: pointer;
+    }
+
+    .point.dimmed {
+      opacity: 0.24;
+    }
+
+    .point.highlight {
+      stroke: var(--ink);
+      stroke-width: 3;
+    }
+
+    .annotation-note {
+      fill: var(--ink);
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .annotation-copy {
+      fill: #4a5568;
+      font-size: 13px;
+    }
+
+    .annotation-line {
+      stroke: var(--ink);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+    }
+
+    .tooltip {
+      position: absolute;
+      min-width: 170px;
+      pointer-events: none;
+      padding: 10px 12px;
+      border: 1px solid #d7dde8;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 12px 28px rgba(31, 41, 55, 0.16);
+      font-size: 0.9rem;
+      opacity: 0;
+      transform: translate(-50%, -110%);
+      transition: opacity 120ms ease;
+    }
+
+    .tooltip strong {
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      border-top: 1px solid #ece7dc;
+      background: #ece7dc;
+    }
+
+    .stat {
+      padding: 18px clamp(16px, 4vw, 54px);
+      background: #fffdf7;
+    }
+
+    .stat b {
+      display: block;
+      font-size: clamp(1.35rem, 2.8vw, 2.4rem);
+      line-height: 1;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.35;
+    }
+
+    .source {
+      padding: 14px clamp(18px, 4vw, 54px) 24px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.45;
+      background: #fffdf7;
+    }
+
+    @media (max-width: 900px) {
+      .stage {
+        grid-template-columns: 1fr;
+      }
+
+      .story-panel,
+      .chart-wrap {
+        min-height: auto;
+      }
+
+      #chart {
+        min-height: 470px;
+      }
+
+      .stat-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="kicker">Interactive slideshow narrative visualization</p>
+      <h1>America's EV Market Moved From Niche To Momentum</h1>
+      <p class="subhead">This D3 narrative follows electric vehicle adoption from 2011 through 2023. The story uses three ordered scenes to show the slow build, the post-2020 acceleration, and the scale of the change.</p>
+    </header>
+
+    <section class="stage" aria-label="Narrative visualization">
+      <aside class="story-panel">
+        <div>
+          <p class="scene-label" id="sceneLabel">Scene 1 of 3</p>
+          <h2 id="sceneTitle"></h2>
+          <p class="scene-copy" id="sceneCopy"></p>
+        </div>
+
+        <div class="controls">
+          <div class="metric-toggle" aria-label="Metric selector">
+            <button id="shareButton" class="active" type="button">Market share</button>
+            <button id="salesButton" type="button">EV sales</button>
+          </div>
+          <div class="nav-row">
+            <button id="prevButton" class="secondary" type="button">Back</button>
+            <button id="nextButton" type="button">Next</button>
+            <div class="dots" aria-label="Scene selector">
+              <button class="dot active" type="button" aria-label="Scene 1" data-scene="0"></button>
+              <button class="dot" type="button" aria-label="Scene 2" data-scene="1"></button>
+              <button class="dot" type="button" aria-label="Scene 3" data-scene="2"></button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="chart-wrap">
+        <svg id="chart" role="img" aria-label="D3 line chart showing electric vehicle adoption in the United States"></svg>
+        <div id="tooltip" class="tooltip"></div>
+      </section>
+    </section>
+
+    <section class="stat-strip" aria-label="Summary statistics">
+      <div class="stat"><b>0.2%</b><span>Approximate EV share of new U.S. light-duty vehicle sales in 2011.</span></div>
+      <div class="stat"><b>4.6%</b><span>Share in 2021, the first year in the story where adoption clearly breaks from the earlier pace.</span></div>
+      <div class="stat"><b>7.6%</b><span>Share in 2023, showing that the shift has become visible in the mainstream market.</span></div>
+    </section>
+
+    <p class="source">Data: compact class-project dataset compiled from commonly reported U.S. electric vehicle sales and market-share estimates for 2011-2023. Values are rounded to emphasize the narrative pattern rather than exact forecasting.</p>
+  </main>
+
+  <script>
+    const data = [
+      { year: 2011, share: 0.2, sales: 18 },
+      { year: 2012, share: 0.4, sales: 53 },
+      { year: 2013, share: 0.6, sales: 97 },
+      { year: 2014, share: 0.7, sales: 123 },
+      { year: 2015, share: 0.7, sales: 116 },
+      { year: 2016, share: 0.9, sales: 159 },
+      { year: 2017, share: 1.2, sales: 195 },
+      { year: 2018, share: 2.0, sales: 361 },
+      { year: 2019, share: 1.9, sales: 326 },
+      { year: 2020, share: 2.2, sales: 322 },
+      { year: 2021, share: 4.6, sales: 608 },
+      { year: 2022, share: 6.7, sales: 918 },
+      { year: 2023, share: 7.6, sales: 1189 }
+    ];
+
+    const scenes = [
+      {
+        title: "A decade of groundwork came first",
+        copy: "The first scene keeps the viewer focused on the long runway. Before 2021, EVs grew, but the line stayed close to the bottom of the market. The annotation marks 2018 because it was the first visible step up, yet still far from mainstream adoption.",
+        focus: [2011, 2020],
+        highlight: 2018,
+        color: "#2563eb",
+        noteTitle: "First visible lift",
+        noteCopy: "2018 crossed roughly 2% share, a notable move but still a small slice of new sales."
+      },
+      {
+        title: "After 2020, the curve changed shape",
+        copy: "The second scene reveals the main message: EV adoption did not simply continue the old pace. Between 2020 and 2023, market share more than tripled, making the change legible even in a noisy auto market.",
+        focus: [2020, 2023],
+        highlight: 2021,
+        color: "#0f8b6f",
+        noteTitle: "Inflection point",
+        noteCopy: "2021 begins the steeper climb, with share rising to about 4.6%."
+      },
+      {
+        title: "The niche became a measurable market",
+        copy: "The final scene opens the whole chart for exploration. Use the metric buttons or hover over any point to compare percentage share with the number of EVs sold. The same story holds in both views: the recent years dominate the pattern.",
+        focus: [2011, 2023],
+        highlight: 2023,
+        color: "#c97916",
+        noteTitle: "Mainstream signal",
+        noteCopy: "By 2023, EVs reached about 7.6% of new sales and more than one million vehicles."
+      }
+    ];
+
+    const state = {
+      sceneIndex: 0,
+      metric: "share",
+      hoveredYear: null
+    };
+
+    const svg = d3.select("#chart");
+    const tooltip = d3.select("#tooltip");
+    const sceneLabel = d3.select("#sceneLabel");
+    const sceneTitle = d3.select("#sceneTitle");
+    const sceneCopy = d3.select("#sceneCopy");
+    const shareButton = d3.select("#shareButton");
+    const salesButton = d3.select("#salesButton");
+    const prevButton = d3.select("#prevButton");
+    const nextButton = d3.select("#nextButton");
+    const dotButtons = d3.selectAll(".dot");
+
+    const margin = { top: 54, right: 42, bottom: 70, left: 72 };
+
+    function metricLabel() {
+      return state.metric === "share" ? "EV share of new sales" : "EV sales";
+    }
+
+    function valueLabel(d) {
+      return state.metric === "share" ? `${d.share.toFixed(1)}%` : `${d.sales.toLocaleString()}k`;
+    }
+
+    function render() {
+      const scene = scenes[state.sceneIndex];
+      sceneLabel.text(`Scene ${state.sceneIndex + 1} of ${scenes.length}`);
+      sceneTitle.text(scene.title);
+      sceneCopy.text(scene.copy);
+
+      shareButton.classed("active", state.metric === "share");
+      salesButton.classed("active", state.metric === "sales");
+      dotButtons.classed("active", function() {
+        return Number(this.dataset.scene) === state.sceneIndex;
+      });
+
+      const bounds = svg.node().getBoundingClientRect();
+      const width = Math.max(680, bounds.width);
+      const height = Math.max(470, bounds.height);
+      const innerWidth = width - margin.left - margin.right;
+      const innerHeight = height - margin.top - margin.bottom;
+      svg.attr("viewBox", `0 0 ${width} ${height}`);
+      svg.selectAll("*").remove();
+
+      const x = d3.scaleLinear()
+        .domain(d3.extent(data, d => d.year))
+        .range([margin.left, margin.left + innerWidth]);
+
+      const maxValue = d3.max(data, d => d[state.metric]);
+      const y = d3.scaleLinear()
+        .domain([0, maxValue * 1.12])
+        .nice()
+        .range([margin.top + innerHeight, margin.top]);
+
+      const visibleData = data.filter(d => d.year >= scene.focus[0] && d.year <= scene.focus[1]);
+      const line = d3.line()
+        .x(d => x(d.year))
+        .y(d => y(d[state.metric]))
+        .curve(d3.curveMonotoneX);
+
+      const area = d3.area()
+        .x(d => x(d.year))
+        .y0(y(0))
+        .y1(d => y(d[state.metric]))
+        .curve(d3.curveMonotoneX);
+
+      const tickFormat = state.metric === "share" ? d => `${d}%` : d => `${d}k`;
+
+      svg.append("g")
+        .attr("class", "grid")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).ticks(6).tickSize(-innerWidth).tickFormat(""));
+
+      svg.append("g")
+        .attr("class", "axis")
+        .attr("transform", `translate(0,${margin.top + innerHeight})`)
+        .call(d3.axisBottom(x).tickFormat(d3.format("d")).ticks(7));
+
+      svg.append("g")
+        .attr("class", "axis")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).ticks(6).tickFormat(tickFormat));
+
+      svg.append("text")
+        .attr("x", margin.left)
+        .attr("y", 22)
+        .attr("fill", "#17202a")
+        .attr("font-size", 18)
+        .attr("font-weight", 850)
+        .text(metricLabel());
+
+      svg.append("text")
+        .attr("x", margin.left)
+        .attr("y", height - 20)
+        .attr("fill", "#667085")
+        .attr("font-size", 12)
+        .text("Hover points for exact values. Use buttons to change scenes or metric.");
+
+      svg.append("path")
+        .datum(visibleData)
+        .attr("class", "area")
+        .attr("fill", scene.color)
+        .attr("d", area);
+
+      svg.append("path")
+        .datum(visibleData)
+        .attr("class", "line-series")
+        .attr("stroke", scene.color)
+        .attr("d", line);
+
+      svg.selectAll(".context-point")
+        .data(data)
+        .join("circle")
+        .attr("class", d => {
+          const inFocus = d.year >= scene.focus[0] && d.year <= scene.focus[1];
+          const isHighlight = d.year === scene.highlight;
+          return `point ${inFocus ? "" : "dimmed"} ${isHighlight ? "highlight" : ""}`;
+        })
+        .attr("cx", d => x(d.year))
+        .attr("cy", d => y(d[state.metric]))
+        .attr("r", d => d.year === scene.highlight ? 7 : 5)
+        .attr("fill", d => {
+          const inFocus = d.year >= scene.focus[0] && d.year <= scene.focus[1];
+          return inFocus ? scene.color : "#b9c2d2";
+        })
+        .on("mouseenter", (event, d) => showTooltip(event, d))
+        .on("mousemove", (event, d) => showTooltip(event, d))
+        .on("mouseleave", hideTooltip);
+
+      drawAnnotation(scene, x, y, width, height);
+    }
+
+    function drawAnnotation(scene, x, y, width) {
+      const datum = data.find(d => d.year === scene.highlight);
+      const ax = x(datum.year);
+      const ay = y(datum[state.metric]);
+      const rightSide = ax < width * 0.62;
+      const labelX = rightSide ? ax + 42 : ax - 250;
+      const labelY = Math.max(64, ay - 62);
+
+      svg.append("line")
+        .attr("class", "annotation-line")
+        .attr("x1", ax)
+        .attr("y1", ay)
+        .attr("x2", rightSide ? labelX - 10 : labelX + 215)
+        .attr("y2", labelY + 18);
+
+      svg.append("circle")
+        .attr("cx", ax)
+        .attr("cy", ay)
+        .attr("r", 11)
+        .attr("fill", "none")
+        .attr("stroke", scene.color)
+        .attr("stroke-width", 2);
+
+      const annotation = svg.append("g")
+        .attr("transform", `translate(${labelX},${labelY})`);
+
+      annotation.append("text")
+        .attr("class", "annotation-note")
+        .attr("x", 0)
+        .attr("y", 0)
+        .text(scene.noteTitle);
+
+      const words = scene.noteCopy.split(" ");
+      let line = "";
+      let lineNumber = 0;
+      words.forEach(word => {
+        const trial = `${line} ${word}`.trim();
+        if (trial.length > 34 && line.length > 0) {
+          annotation.append("text")
+            .attr("class", "annotation-copy")
+            .attr("x", 0)
+            .attr("y", 20 + lineNumber * 17)
+            .text(line);
+          line = word;
+          lineNumber += 1;
+        } else {
+          line = trial;
+        }
+      });
+      annotation.append("text")
+        .attr("class", "annotation-copy")
+        .attr("x", 0)
+        .attr("y", 20 + lineNumber * 17)
+        .text(line);
+    }
+
+    function showTooltip(event, d) {
+      const chartBox = document.querySelector(".chart-wrap").getBoundingClientRect();
+      tooltip
+        .style("left", `${event.clientX - chartBox.left}px`)
+        .style("top", `${event.clientY - chartBox.top}px`)
+        .style("opacity", 1)
+        .html(`<strong>${d.year}</strong>${d.share.toFixed(1)}% market share<br>${d.sales.toLocaleString()}k EV sales`);
+    }
+
+    function hideTooltip() {
+      tooltip.style("opacity", 0);
+    }
+
+    function setScene(index) {
+      state.sceneIndex = Math.max(0, Math.min(scenes.length - 1, index));
+      render();
+    }
+
+    shareButton.on("click", () => {
+      state.metric = "share";
+      render();
+    });
+
+    salesButton.on("click", () => {
+      state.metric = "sales";
+      render();
+    });
+
+    prevButton.on("click", () => setScene(state.sceneIndex - 1));
+    nextButton.on("click", () => setScene(state.sceneIndex + 1));
+    dotButtons.on("click", function() {
+      setScene(Number(this.dataset.scene));
+    });
+
+    window.addEventListener("resize", render);
+    render();
+  </script>
+</body>
+</html>
